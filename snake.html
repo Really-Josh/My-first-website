@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Neon Garden — Snake</title>
+<style>
+:root{
+  --bg1:#051025; --bg2:#081830; --neon:#3ef7c5; --accent:#ff7ab6; --muted:#9aa4b2;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(1200px 800px at 10% 10%, rgba(64,128,255,0.08), transparent), linear-gradient(180deg,var(--bg1),var(--bg2));color:white;}
+.app{
+  min-height:100vh;display:grid;grid-template-columns:1fr 380px;gap:28px;padding:36px;align-items:center;}
+@media(max-width:900px){.app{grid-template-columns:1fr;padding:18px}}
+.panel{padding:20px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));backdrop-filter: blur(6px);box-shadow:0 10px 30px rgba(2,8,20,0.6);}
+.canvas-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+canvas{border-radius:16px;box-shadow:0 20px 60px rgba(2,8,20,0.7), 0 0 30px rgba(0,255,200,0.04) inset;}
+.hud{position:absolute;left:18px;top:18px;padding:8px 12px;border-radius:999px;background:linear-gradient(90deg,rgba(0,0,0,0.35),rgba(255,255,255,0.02));display:flex;gap:12px;align-items:center}
+.score{font-weight:700;font-size:18px;color:var(--neon);text-shadow:0 4px 18px rgba(62,247,197,0.12)}
+.level{font-size:12px;color:var(--muted)}
+.controls{display:flex;flex-direction:column;gap:12px}
+.controls .btn{padding:12px 16px;border-radius:12px;border:0;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));color:white;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.5)}
+.controls .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+.title{font-size:20px;font-weight:700;letter-spacing:0.4px}
+.stats{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+.stat-row{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.instructions{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.4}
+.footer{margin-top:16px;font-size:12px;color:var(--muted)}
+.touch-pad{display:none;margin-top:12px}
+@media(max-width:900px){.touch-pad{display:block}}
+.dpad{display:grid;grid-template-columns:repeat(3,60px);gap:6px;justify-content:center}
+.dpad button{height:60px;border-radius:12px;border:0;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));font-size:18px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--neon),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:800;color:#021;box-shadow:0 10px 30px rgba(62,247,197,0.08)}
+.small{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;padding:6px 10px;border-radius:999px;background:linear-gradient(90deg,rgba(62,247,197,0.06),rgba(255,122,182,0.04));font-weight:700;color:var(--neon)}
+/* cute floating particles (CSS) */
+.particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.particle{position:absolute;width:10px;height:10px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.12),rgba(255,255,255,0.02));mix-blend-mode:screen;opacity:0.9;animation:float 8s linear infinite}
+@keyframes float{0%{transform:translateY(0) scale(0.9) rotate(0)}50%{transform:translateY(-80px) scale(1.2) rotate(90deg)}100%{transform:translateY(0) scale(0.9) rotate(180deg)}}
+.footer-note{font-size:12px;color:var(--muted);margin-top:12px}
+/* little bloom when eating */
+.bloom{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel canvas-wrap">
+    <div class="hud">
+      <div>
+        <div class="score" id="score">Score: 0</div>
+        <div class="level" id="level">Speed: 1</div>
+      </div>
+    </div>
+    <div class="particles" id="particles"></div>
+    <canvas id="game" width="720" height="540" aria-label="Snake game canvas"></canvas>
+    <div class="bloom" id="bloom"></div>
+  </div>
+  <aside class="panel">
+    <div class="brand">
+      <div class="logo">SG</div>
+      <div>
+        <div class="title">Neon Garden — Snake</div>
+        <div class="small">A cute, high-end single-file snake experience</div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:14px">
+      <button class="btn" id="startBtn">Start / Resume</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn secondary" id="pauseBtn">Pause</button>
+        <button class="btn secondary" id="restartBtn">Restart</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn secondary" id="musicBtn">Toggle Music</button>
+        <button class="btn secondary" id="sfxBtn">Toggle SFX</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-row"><span>High score</span><strong id="highscore">0</strong></div>
+      <div class="stat-row"><span>Length</span><strong id="length">3</strong></div>
+      <div class="stat-row"><span>Grid</span><strong id="grid">24 × 18</strong></div>
+    </div>
+
+    <div class="instructions">
+      Use arrow keys / WASD to move. On mobile use the d-pad below or swipe.
+      Eating glowing fruits grows the snake. Avoid hitting walls or yourself.
+    </div>
+
+    <div class="touch-pad">
+      <div class="dpad">
+        <div></div><button data-dir="up">↑</button><div></div>
+        <button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-note">Made with WebAudio & Canvas — no external files.</div>
+      <div style="margin-top:8px"><span class="badge">Cute Mode</span></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+// --- Configuration ---
+const config = {
+  cols: 24,
+  rows: 18,
+  cellSize: 28, // will scale for DPR
+  baseSpeed: 8, // moves per second
+  speedRamp: 0.25, // increase per 5 food
+  maxTrail: 1000
+};
+
+// --- Canvas setup ---
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const dpr = Math.max(1, window.devicePixelRatio || 1);
+function resizeCanvas(){
+  const gridW = config.cols * config.cellSize;
+  const gridH = config.rows * config.cellSize;
+  canvas.style.width = gridW + 'px';
+  canvas.style.height = gridH + 'px';
+  canvas.width = Math.floor(gridW * dpr);
+  canvas.height = Math.floor(gridH * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// --- Game state ---
+let snake = [{x:10,y:9},{x:9,y:9},{x:8,y:9}];
+let dir = {x:1,y:0};
+let nextDir = null;
+let food = null;
+let score = 0;let highscore = +localStorage.getItem('sg_high')||0;
+let speedMultiplier = 1;let running = false;let sfxOn=true;let musicOn=true;let lastTick=0;let stepInterval=1000/config.baseSpeed;
+let particles = [];
+
+// UI elements
+const scoreEl = document.getElementById('score');
+const levelEl = document.getElementById('level');
+const highEl = document.getElementById('highscore');
+const lenEl = document.getElementById('length');
+const gridEl = document.getElementById('grid');
+highEl.textContent = highscore;
+lenEl.textContent = snake.length;
+
+// --- Helpers ---
+function randRange(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function placeFood(){
+  let tries=0; while(tries<1000){
+    const x=randRange(1,config.cols-2), y=randRange(1,config.rows-2);
+    if(!snake.some(s=>s.x===x && s.y===y)){ food={x,y,age:0, wobble:Math.random()*Math.PI*2}; return; }
+    tries++;
+  }
+}
+placeFood();
+
+function wrap(val,min,max){if(val<min)return max; if(val>max)return min; return val}
+
+// --- Visual helpers ---
+function roundedRect(ctx,x,y,w,h,r){
+  const radius = Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+radius,y);
+  ctx.arcTo(x+w,y,x+w,y+h,radius);
+  ctx.arcTo(x+w,y+h,x,y+h,radius);
+  ctx.arcTo(x,y+h,x,y,radius);
+  ctx.arcTo(x,y,x+w,y,radius);
+  ctx.closePath();
+}
+
+// --- Particles ---
+function spawnParticles(px,py,color,count=18){
+  for(let i=0;i<count;i++){
+    particles.push({x:px,y:py,vx:(Math.random()-0.5)*3,vy:(Math.random()-0.8)*4,life:Math.random()*600+400,age:0,size:Math.random()*6+2,color});
+  }
+}
+
+// --- Game logic ---
+function step(){
+  const head = {...snake[0]};
+  if(nextDir){ dir = nextDir; nextDir=null; }
+  head.x += dir.x; head.y += dir.y;
+  // walls - death
+  if(head.x<0 || head.x>=config.cols || head.y<0 || head.y>=config.rows){ gameOver(); return; }
+  // self collision
+  if(snake.some((s,i)=>i>0 && s.x===head.x && s.y===head.y)){ gameOver(); return; }
+  snake.unshift(head);
+
+  // eat
+  if(food && head.x===food.x && head.y===food.y){
+    score += 10;
+    spawnParticles((head.x+0.5)*config.cellSize,(head.y+0.5)*config.cellSize,'#FF9AD1',26);
+    playSfx('eat');
+    placeFood();
+    // speed up occasionally
+    const level = 1 + Math.floor(score/50);
+    speedMultiplier = 1 + config.speedRamp * (level-1);
+  } else {
+    snake.pop();
+  }
+  lenEl.textContent = snake.length;
+  scoreEl.textContent = 'Score: ' + score;
+  levelEl.textContent = 'Speed: ' + ( (config.baseSpeed*speedMultiplier).toFixed(1) );
+  if(score>highscore){ highscore=score; localStorage.setItem('sg_high',highscore); highEl.textContent=highscore; }
+}
+
+function gameOver(){
+  running=false; playSfx('die');
+  // explode
+  const head=snake[0]; spawnParticles((head.x+0.5)*config.cellSize,(head.y+0.5)*config.cellSize,'#FF4E88',60);
+  // shrink snake
+  setTimeout(()=>{ reset(true);}, 600);
+}
+
+function reset(preserveHigh=false){
+  snake = [{x:10,y:9},{x:9,y:9},{x:8,y:9}]; dir={x:1,y:0}; nextDir=null; score=0; speedMultiplier=1; placeFood(); lenEl.textContent=snake.length; scoreEl.textContent='Score: 0'; levelEl.textContent='Speed: 1'; running=false;
+}
+
+// --- Drawing ---
+function drawGrid(){
+  const w=config.cols*config.cellSize, h=config.rows*config.cellSize;
+  // soft glow background grid
+  for(let x=0;x<config.cols;x++){
+    for(let y=0;y<config.rows;y++){
+      const cx = x*config.cellSize, cy = y*config.cellSize;
+      ctx.fillStyle = ( (x+y)%2===0) ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0)';
+      ctx.fillRect(cx,cy,config.cellSize,config.cellSize);
+    }
+  }
+}
+
+function drawSnake(){
+  for(let i=snake.length-1;i>=0;i--){
+    const s=snake[i]; const x=s.x*config.cellSize, y=s.y*config.cellSize;
+    const t = i/Math.max(1,snake.length);
+    // body gradient
+    const g = ctx.createLinearGradient(x,y,x+config.cellSize,y+config.cellSize);
+    g.addColorStop(0, `rgba(${Math.floor(200-(t*80))},${200+Math.floor(t*20)},${250 - Math.floor(t*10)},${0.9 - t*0.2})`);
+    g.addColorStop(1, `rgba(80,140,240,${0.8 - t*0.2})`);
+    ctx.fillStyle = g;
+    roundedRect(ctx,x+2,y+2,config.cellSize-4,config.cellSize-4,8);
+    ctx.fill();
+    // soft inner shadow
+    ctx.save(); ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(x+2,y+config.cellSize-10,config.cellSize-4,6); ctx.restore();
+  }
+  // head eyes
+  const head = snake[0]; const hx=head.x*config.cellSize, hy=head.y*config.cellSize;
+  ctx.fillStyle='rgba(255,255,255,0.95)';
+  const eyeR = config.cellSize*0.09;
+  ctx.beginPath(); ctx.arc(hx+config.cellSize*0.35,hy+config.cellSize*0.3,eyeR,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx+config.cellSize*0.65,hy+config.cellSize*0.3,eyeR,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(30,30,40,0.95)'; ctx.beginPath(); ctx.arc(hx+config.cellSize*0.35,hy+config.cellSize*0.3,eyeR*0.45,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx+config.cellSize*0.65,hy+config.cellSize*0.3,eyeR*0.45,0,Math.PI*2); ctx.fill();
+}
+
+function drawFood(time){
+  if(!food) return;
+  const wob = Math.sin(time/240 + food.wobble) * 0.18;
+  const x = food.x*config.cellSize, y = food.y*config.cellSize;
+  // shiny fruit with smile
+  const cx = x + config.cellSize/2, cy = y + config.cellSize/2;
+  const r = config.cellSize*0.36*(1+0.06*wob);
+  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  g.addColorStop(0, '#FFB6D9'); g.addColorStop(1, '#FF6EA8');
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+  // leaf
+  ctx.save(); ctx.translate(cx+ r*0.45, cy - r*0.6); ctx.rotate(-0.6 + wob*0.5);
+  ctx.beginPath(); ctx.ellipse(0,0,r*0.32,r*0.15,0,0,Math.PI*2); ctx.fillStyle='#7FE48B'; ctx.fill(); ctx.restore();
+  // smile
+  ctx.beginPath(); ctx.strokeStyle='rgba(30,20,30,0.85)'; ctx.lineWidth=2; ctx.lineCap='round';
+  ctx.arc(cx,cy+4,r*0.38,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+  // tiny shine
+  ctx.beginPath(); ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.ellipse(cx - r*0.35, cy - r*0.35, r*0.15, r*0.08, -0.6,0,Math.PI*2); ctx.fill();
+}
+
+function drawParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i]; p.age += dt; if(p.age>p.life){ particles.splice(i,1); continue; }
+    const t = p.age/p.life; const alpha = 1 - t;
+    ctx.save(); ctx.globalAlpha=alpha; ctx.beginPath(); ctx.fillStyle = p.color; ctx.arc(p.x,p.y,(p.size*(1-t))*dpr,0,Math.PI*2); ctx.fill(); ctx.restore();
+    p.x += p.vx; p.y += p.vy + 0.02*p.age*0.01;
+  }
+}
+
+// --- Main render loop ---
+let lastFrame = performance.now();
+function render(now){
+  const dt = now - lastFrame; lastFrame = now;
+
+  // step logic at fixed intervals based on speed
+  if(running){
+    const interval = (1000 / (config.baseSpeed * speedMultiplier));
+    if(now - lastTick > interval){ lastTick = now; step(); }
+  }
+
+  // clear
+  ctx.clearRect(0,0,canvas.width,dpr*canvas.height);
+  drawGrid();
+  drawFood(now);
+  drawSnake();
+  drawParticles(dt);
+
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+// --- Input ---
+window.addEventListener('keydown', e=>{
+  const map = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+  const k = e.key.length===1?e.key.toLowerCase():e.key;
+  if(map[k]){
+    const [x,y]=map[k]; if(!(x===-dir.x && y===-dir.y)) nextDir={x,y};
+    e.preventDefault();
+  }
+  if(e.key===' '){ toggleRun(); e.preventDefault(); }
+});
+
+// touch controls
+let touchStart=null;
+canvas.addEventListener('touchstart', e=>{ if(e.touches.length===1){ touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}; } });
+canvas.addEventListener('touchmove', e=>{ if(!touchStart) return; const dx=e.touches[0].clientX - touchStart.x; const dy=e.touches[0].clientY - touchStart.y; if(Math.hypot(dx,dy)>30){ if(Math.abs(dx)>Math.abs(dy)){ nextDir = {x: dx>0?1:-1, y:0}; } else { nextDir = {x:0,y: dy>0?1:-1}; } touchStart=null; } });
+
+// dpad buttons
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{ const d=b.dataset.dir; const map = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}; const [x,y]=map[d]; if(!(x===-dir.x && y===-dir.y)) nextDir={x,y}; }))
+
+// Buttons
+const startBtn=document.getElementById('startBtn'); const pauseBtn=document.getElementById('pauseBtn'); const restartBtn=document.getElementById('restartBtn'); const musicBtn=document.getElementById('musicBtn'); const sfxBtn=document.getElementById('sfxBtn');
+startBtn.addEventListener('click',()=>{ running=true; playMusic(); });
+pauseBtn.addEventListener('click',()=>{ running=false; });
+restartBtn.addEventListener('click',()=>{ reset(true); });
+musicBtn.addEventListener('click',()=>{ musicOn=!musicOn; if(musicOn) playMusic(); else stopMusic(); musicBtn.textContent = musicOn? 'Toggle Music' : 'Music Off'; });
+sfxBtn.addEventListener('click',()=>{ sfxOn=!sfxOn; sfxBtn.textContent = sfxOn? 'Toggle SFX' : 'SFX Off'; });
+
+// --- Audio (WebAudio) ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+let musicNode = null; let musicGain;
+function playSfx(name){ if(!sfxOn) return; if(!audioCtx) return; const t = audioCtx.currentTime; if(name==='eat'){
+  const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.setValueAtTime(880,t); o.frequency.exponentialRampToValueAtTime(660,t+0.09); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.22); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.25);
+} else if(name==='die'){
+  const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(220,t); o.frequency.exponentialRampToValueAtTime(40,t+0.5); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.3,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.9); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.9);
+} }
+
+function playMusic(){ if(!musicOn) return; if(musicNode) return; musicGain = audioCtx.createGain(); musicGain.gain.value = 0.06; musicGain.connect(audioCtx.destination);
+  // simple arpeggiated pad + pluck
+  const now=audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(); const osc2 = audioCtx.createOscillator(); const f1=220; osc.type='sine'; osc2.type='triangle'; osc.frequency.setValueAtTime(f1, now); osc2.frequency.setValueAtTime(f1*0.5, now);
+  const mix = audioCtx.createGain(); mix.gain.value = 0.5; osc.connect(mix); osc2.connect(mix);
+  const filter = audioCtx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=1200; mix.connect(filter); filter.connect(musicGain);
+  osc.start(); osc2.start();
+  // arpeggio via scheduled gain nodes
+  const melody = [0,3,7,10,12,15,19,22]; let i=0;
+  musicNode = {osc,osc2,filter,interval:setInterval(()=>{
+    const note = melody[i%melody.length]; const hz = f1 * Math.pow(2,note/12);
+    osc.frequency.linearRampToValueAtTime(hz, audioCtx.currentTime+0.08);
+    osc2.frequency.linearRampToValueAtTime(hz*0.5, audioCtx.currentTime+0.08);
+    i++; }, 350)};
+}
+function stopMusic(){ if(!musicNode) return; musicGain.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.3); clearInterval(musicNode.interval); musicNode.osc.stop(audioCtx.currentTime+0.35); musicNode.osc2.stop(audioCtx.currentTime+0.35); musicNode=null; }
+
+// autoplay restrictions: start audio on first interaction
+function resumeAudio(){ if(audioCtx.state==='suspended') audioCtx.resume(); window.removeEventListener('pointerdown', resumeAudio); }
+window.addEventListener('pointerdown', resumeAudio);
+
+// --- Initial particles for ambience ---
+const partContainer = document.getElementById('particles');
+for(let i=0;i<24;i++){
+  const el = document.createElement('div'); el.className='particle'; el.style.left = Math.random()*100+'%'; el.style.top = Math.random()*100+'%'; el.style.transform = `scale(${0.6+Math.random()*1.1})`; el.style.animationDuration = 6+Math.random()*8+'s'; partContainer.appendChild(el);
+}
+
+// --- Misc utilities ---
+function toggleRun(){ running = !running; if(running) playMusic(); else stopMusic(); }
+
+// expose some for console tinkering
+window.SG = {reset,step,spawnParticles,snake,config};
+
+// start paused but animate
+render(performance.now());
+</script>
+</body>
+</html>

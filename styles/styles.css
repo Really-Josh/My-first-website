@@ -1,0 +1,72 @@
+body{
+    background-color: #420000;
+    color:rgb(186, 0, 0);
+    font-size: 30px;
+}
+
+h1{
+    font: size 50px;
+    color: rgb(179, 0, 0);
+    text-align:center;
+    text-decoration:underline;
+    font-style: italic;
+    font-weight:bold;
+}
+
+h2{
+    font: size 36px;
+    color: rgb(179, 0, 0);
+    text-align:left;
+
+}
+
+h3{
+    font: size 36px;
+    color: rgb(179, 0, 0);
+    text-align:left;
+
+}
+
+#globalevents{
+    color: rgb(255, 204, 0)
+
+}
+
+.pretty{
+    font-family:'wingdings', arial, serif
+
+}
+
+.common{
+    background-color: midnightblue;
+    border:2px solid white;
+    position: relative;
+    
+}
+
+.left{
+    top: 115px;
+    left: 15px;
+    width: 100px;
+    bottom: 40px;
+}
+
+.right{
+    top: 500px;
+    right: 50px;
+    width: 450px;
+    height: 2100px;
+    bottom: 100px;
+    position: relative;
+}
+
+.footer{
+    bottom: 5px;
+    height: 150px;
+    left: 15px;
+    right: 25px;
+}
+
+.header{
+    z-index: 10
+}
